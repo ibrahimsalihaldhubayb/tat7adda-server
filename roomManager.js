@@ -1,4 +1,4 @@
-const { v4: uuidv4 } = require('uuid');
+// roomManager.js
 
 const rooms = new Map();
 
