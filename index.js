@@ -127,6 +127,17 @@ io.on('connection', (socket) => {
         endRound(roomCode);
     });
 
+    // Admin: reset room to lobby (play again)
+    socket.on('admin:reset_lobby', ({ roomCode }) => {
+        const room = roomManager.getRoom(roomCode);
+        if (!room || room.adminId !== socket.id) return;
+        if (roundTimers.has(roomCode)) clearTimeout(roundTimers.get(roomCode));
+        const updatedRoom = roomManager.resetToLobby(roomCode);
+        if (updatedRoom) {
+            io.to(roomCode).emit('room:reset_lobby', { room: updatedRoom });
+        }
+    });
+
     // Disconnect
     socket.on('disconnect', () => {
         console.log(`[-] Disconnected: ${socket.id}`);
@@ -134,12 +145,26 @@ io.on('connection', (socket) => {
         // Leave public queue if in one
         publicRooms.leaveQueue(socket.id);
 
+        // Check if player is in a game - emit offline status instead of removing
+        const activeRoom = roomManager.getRoomByPlayer(socket.id);
+        if (activeRoom && activeRoom.state === 'playing') {
+            const player = activeRoom.players.find(p => p.id === socket.id);
+            if (player) {
+                io.to(activeRoom.code).emit('room:player_offline', {
+                    playerId: socket.id,
+                    playerName: player.name,
+                });
+            }
+            // Still remove them server-side but notify room
+        }
+
         const result = roomManager.leaveRoom(socket.id);
         if (!result) return;
         if (result.deleted) {
             if (roundTimers.has(result.roomCode)) clearTimeout(roundTimers.get(result.roomCode));
             roundTimers.delete(result.roomCode);
-        } else {
+        } else if (activeRoom?.state !== 'playing') {
+            // Only update room state in lobby, not during game (already notified with offline)
             io.to(result.roomCode).emit('room:updated', { room: result.room });
         }
     });

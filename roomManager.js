@@ -119,6 +119,18 @@ function nextRound(roomCode) {
     return room;
 }
 
+function resetToLobby(roomCode) {
+    const room = rooms.get(roomCode);
+    if (!room) return null;
+    // Reset game state but keep players
+    room.state = 'lobby';
+    room.currentRoundIndex = 0;
+    room.roundResults = [];
+    // Reset scores for all players
+    room.players.forEach(p => { p.score = 0; });
+    return room;
+}
+
 module.exports = {
     createRoom,
     joinRoom,
@@ -129,4 +141,5 @@ module.exports = {
     startGame,
     submitScore,
     nextRound,
+    resetToLobby,
 };
